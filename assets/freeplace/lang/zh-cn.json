@@ -1,0 +1,22 @@
+{
+  "hotkey-pose": "调整摆放位置与旋转",
+
+  "ui-title-rack": "工具架上的位置与旋转",
+  "ui-title-ground": "地面上的位置与旋转",
+  "ui-title-shelf": "书架上的位置与旋转",
+  "ui-title-display": "展示柜里的位置与旋转",
+  "ui-hint": "位移每步 {0} 格，旋转每步 {1} 度；只改正看着的这一件物品",
+  "btn-reset": "恢复默认",
+  "btn-close": "关闭",
+
+  "err-no-target": "要对着工具架、地面上的物品、书架或展示柜用",
+  "err-no-item": "这个架子格子里还没放东西",
+  "msg-reset": "已恢复默认位置",
+  "msg-ui-opened": "已打开调整窗口",
+
+  "cmd-desc": "自由摆放：调整已摆放物品的位置和旋转",
+  "cmd-desc-info": "对着工具架 / 地面物品 / 书架 / 展示柜按 [ 或 ctrl+右键打开窗口",
+  "cmd-reset-desc": "把正看着的这一件物品恢复默认位置",
+  "cmd-ui-desc": "打开正看着的物品的调整窗口",
+  "status-line": "自由摆放 v{0} 运行中"
+}
