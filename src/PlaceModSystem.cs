@@ -51,6 +51,40 @@ namespace FreePlace
         [ProtoBuf.ProtoMember(9)] public string SlotId { get; set; }
     }
 
+    /// <summary>客户端 → 服务端：复制这一件的坐标，或者把剪贴板里的坐标粘到这一件上。</summary>
+    [ProtoBuf.ProtoContract]
+    public class PoseClipMessage : INetworkMessage
+    {
+        [ProtoBuf.ProtoMember(1)] public int Kind { get; set; }
+        [ProtoBuf.ProtoMember(2)] public int Bx { get; set; }
+        [ProtoBuf.ProtoMember(3)] public int By { get; set; }
+        [ProtoBuf.ProtoMember(4)] public int Bz { get; set; }
+        [ProtoBuf.ProtoMember(5)] public int SelIndex { get; set; }
+        [ProtoBuf.ProtoMember(9)] public string SlotId { get; set; }
+        /// <summary>true = 粘贴，false = 复制。</summary>
+        [ProtoBuf.ProtoMember(10)] public bool Paste { get; set; }
+    }
+
+    /// <summary>服务端 → 客户端：剪贴板的六个轴值（或者只告诉客户端"粘好了/没东西可粘"）。</summary>
+    [ProtoBuf.ProtoContract]
+    public class PoseApplyMessage : INetworkMessage
+    {
+        [ProtoBuf.ProtoMember(1)] public int Kind { get; set; }
+        [ProtoBuf.ProtoMember(2)] public float X { get; set; }
+        [ProtoBuf.ProtoMember(3)] public float Y { get; set; }
+        [ProtoBuf.ProtoMember(4)] public float Z { get; set; }
+        [ProtoBuf.ProtoMember(5)] public float RX { get; set; }
+        [ProtoBuf.ProtoMember(6)] public float RY { get; set; }
+        [ProtoBuf.ProtoMember(7)] public float RZ { get; set; }
+        [ProtoBuf.ProtoMember(8)] public int Bx { get; set; }
+        [ProtoBuf.ProtoMember(9)] public int By { get; set; }
+        [ProtoBuf.ProtoMember(10)] public int Bz { get; set; }
+        [ProtoBuf.ProtoMember(11)] public int SelIndex { get; set; }
+        [ProtoBuf.ProtoMember(12)] public string SlotId { get; set; }
+        /// <summary>0 = 粘贴成功（带上六个值），1 = 剪贴板还是空的，2 = 复制成功。</summary>
+        [ProtoBuf.ProtoMember(13)] public int Code { get; set; }
+    }
+
     public class PlaceModSystem : ModSystem
     {
         public const string ChannelName = "freeplace";
@@ -83,8 +117,11 @@ namespace FreePlace
                 .RegisterMessageType(typeof(PoseDeltaMessage))
                 .RegisterMessageType(typeof(PoseResetMessage))
                 .RegisterMessageType(typeof(PoseRefreshMessage))
+                .RegisterMessageType(typeof(PoseClipMessage))
+                .RegisterMessageType(typeof(PoseApplyMessage))
                 .SetMessageHandler<PoseDeltaMessage>(OnDelta)
-                .SetMessageHandler<PoseResetMessage>(OnResetRequest);
+                .SetMessageHandler<PoseResetMessage>(OnResetRequest)
+                .SetMessageHandler<PoseClipMessage>(OnClip);
 
             api.ChatCommands.Create("freeplace")
                 .WithDescription(Loc.L("cmd-desc"))
@@ -109,7 +146,10 @@ namespace FreePlace
                 .RegisterMessageType(typeof(PoseDeltaMessage))
                 .RegisterMessageType(typeof(PoseResetMessage))
                 .RegisterMessageType(typeof(PoseRefreshMessage))
-                .SetMessageHandler<PoseRefreshMessage>(msg => PlaceClient.OnRefresh(api, msg));
+                .RegisterMessageType(typeof(PoseClipMessage))
+                .RegisterMessageType(typeof(PoseApplyMessage))
+                .SetMessageHandler<PoseRefreshMessage>(msg => PlaceClient.OnRefresh(api, msg))
+                .SetMessageHandler<PoseApplyMessage>(msg => PlaceClient.OnApply(api, msg));
 
             PlaceClient.Hook(api);
         }
@@ -208,6 +248,65 @@ namespace FreePlace
                 Reset = 2
             }, player);
             return TextCommandResult.Success(Loc.L("msg-ui-opened"));
+        }
+
+        /// <summary>服务端给每个玩家存的坐标剪贴板：key = 玩家 UID，值 = x,y,z,rx,ry,rz。</summary>
+        private static readonly System.Collections.Generic.Dictionary<string, float[]> Clip = new System.Collections.Generic.Dictionary<string, float[]>();
+
+        private static void OnClip(IServerPlayer player, PoseClipMessage msg)
+        {
+            if (player == null || ServerApi?.World?.BlockAccessor == null) return;
+
+            BlockPos pos = new BlockPos(msg.Bx, msg.By, msg.Bz);
+            BlockEntity be = ServerApi.World.BlockAccessor.GetBlockEntity(pos);
+            PoseTarget? t = PlacePose.TargetOf(be);
+            if (t == null || (int)t.Value != msg.Kind) return;
+
+            ItemSlot slot = PlacePose.ResolveSlot(be, msg.SelIndex, msg.SlotId);
+            if (slot?.Itemstack == null) return;
+
+            PoseTarget kind = t.Value;
+            string uid = player.PlayerUID;
+
+            if (!msg.Paste)
+            {
+                float[] v = new float[6];
+                for (int i = 0; i < 6; i++) v[i] = PlacePose.Get(slot.Itemstack, kind, i);
+                Clip[uid] = v;
+                SendApply(player, 2, kind, v, msg.Bx, msg.By, msg.Bz, msg.SelIndex, msg.SlotId);
+                return;
+            }
+
+            float[] src;
+            if (!Clip.TryGetValue(uid, out src) || src == null)
+            {
+                SendApply(player, 1, kind, null, msg.Bx, msg.By, msg.Bz, msg.SelIndex, msg.SlotId);
+                return;
+            }
+
+            for (int i = 0; i < 6; i++) PlacePose.SetAxis(slot.Itemstack, kind, i, src[i]);
+            slot.MarkDirty();
+            be.MarkDirty();
+
+            SendApply(player, 0, kind, src, msg.Bx, msg.By, msg.Bz, msg.SelIndex, msg.SlotId);
+        }
+
+        private static void SendApply(IServerPlayer player, int code, PoseTarget kind, float[] v, int bx, int by, int bz, int selIndex, string slotId)
+        {
+            PoseApplyMessage m = new PoseApplyMessage
+            {
+                Kind = (int)kind,
+                Bx = bx, By = by, Bz = bz,
+                SelIndex = selIndex,
+                SlotId = slotId,
+                Code = code
+            };
+            if (v != null && v.Length >= 6)
+            {
+                m.X = v[0]; m.Y = v[1]; m.Z = v[2];
+                m.RX = v[3]; m.RY = v[4]; m.RZ = v[5];
+            }
+            ServerApi.Network.GetChannel(ChannelName).SendPacket(m, player);
         }
 
         private TextCommandResult OnStatus(TextCommandCallingArgs args)

@@ -391,12 +391,23 @@ namespace FreePlace
             }
             else
             {
+                // 行为版（橱柜、书柜这一类）：只把这一块标脏，绝不能去 Clear() 那个 MeshCache。
+                // MeshCache 是按 ClassCode 全局共享的字典，清一次等于让所有同类方块一起重新烘焙；
+                // 而烘焙时又会在已经带过默认变换的网格上再叠一遍，反复调几下之后柜子上的东西会越缩越小，
+                // 最后像消失了一样（要拿起来重新放下才恢复）。
                 BEBehaviorDisplay behavior = BehaviorOf(be);
                 if (behavior != null)
                 {
-                    AccessTools.Field(typeof(BEBehaviorDisplay), "meshesGenerated")?.SetValue(behavior, false);
-                    object cache = AccessTools.Property(typeof(BEBehaviorDisplay), "MeshCache")?.GetValue(behavior);
-                    cache?.GetType().GetMethod("Clear")?.Invoke(cache, null);
+                    MethodInfo markDirty = AccessTools.Method(typeof(BEBehaviorDisplay), "MarkDisplayDirty");
+                    if (markDirty != null)
+                    {
+                        try { markDirty.Invoke(behavior, new object[] { capi.World }); } catch { }
+                    }
+                    else
+                    {
+                        // 1.22.x 没有这个方法：直接把它自己那个"网格已生成"的标记清掉，效果相同
+                        AccessTools.Field(typeof(BEBehaviorDisplay), "meshesGenerated")?.SetValue(behavior, false);
+                    }
                 }
             }
             capi.World.BlockAccessor.MarkBlockDirty(pos);
