@@ -73,25 +73,40 @@ namespace FreePlace
 
             CairoFont font = CairoFont.WhiteSmallText();
 
+            // 英文比中文长，一行放不下会自动折行，折成几行要把下面的控件整体下移，
+            // 否则第二行说明会叠在折行出来的文字上。所以先量宽度，按行数算高度，不写死坐标。
+            string hint1 = Loc.L("ui-hint-1", Num(PlacePose.StepFor(0)), Num(PlacePose.StepFor(3)));
+            string hint2 = Loc.L("ui-hint-2");
+
+            const float hintWidth = 340f;
+            float hint1Lines = 1f;
+            try { hint1Lines = Math.Max(1f, (float)Math.Ceiling(font.GetTextExtents(hint1).Width / hintWidth)); }
+            catch { }
+
+            float hint1Height = hint1Lines * 20f;
+            float hint2Y = 26f + hint1Height;
+            float rowsY = hint2Y + 20f + 12f;
+
             GuiComposer compo = capi.Gui.CreateCompo("freeplacepose", ElementStdBounds.AutosizedMainDialog.WithAlignment(EnumDialogArea.CenterMiddle))
                 .AddShadedDialogBG(bgBounds, true, 5, 0.75f)
                 .AddDialogTitleBar(Title(), OnTitleBarCloseClicked)
                 .BeginChildElements(bgBounds)
-                .AddStaticText(Loc.L("ui-hint-1", Num(PlacePose.StepFor(0)), Num(PlacePose.StepFor(3))), font, ElementBounds.Fixed(0, 26, 340, 20))
-                .AddStaticText(Loc.L("ui-hint-2"), font, ElementBounds.Fixed(0, 46, 340, 20));
+                .AddStaticText(hint1, font, ElementBounds.Fixed(0, 26, hintWidth, hint1Height))
+                .AddStaticText(hint2, font, ElementBounds.Fixed(0, hint2Y, hintWidth, 20));
 
             // 左列 X/Y/Z 位移，右列 RX/RY/RZ 旋转，两边各三行
             for (int i = 0; i < 6; i++)
             {
                 int axis = i;
                 float baseX = axis >= 3 ? 170 : 0;
-                float y = 78 + (axis % 3) * 30;
+                float y = rowsY + (axis % 3) * 30;
                 compo.AddStaticText(AxisLabel(axis), font, ElementBounds.Fixed(baseX, y + 4, 44, 24));
-                compo.AddInteractiveElement(new RepeatButton(capi, "−", font, ElementBounds.Fixed(baseX + 50, y, 48, 26), () => Step(axis, -1f)), "fp-minus-" + axis);
+                // 用 ASCII 的减号：U+2212 在部分语言的默认字体里没有字形，会显示成方块
+                compo.AddInteractiveElement(new RepeatButton(capi, "-", font, ElementBounds.Fixed(baseX + 50, y, 48, 26), () => Step(axis, -1f)), "fp-minus-" + axis);
                 compo.AddInteractiveElement(new RepeatButton(capi, "+", font, ElementBounds.Fixed(baseX + 102, y, 48, 26), () => Step(axis, 1f)), "fp-plus-" + axis);
             }
 
-            float clipY = 78 + 3 * 30 + 8;
+            float clipY = rowsY + 3 * 30 + 8;
             compo.AddButton(Loc.L("btn-copy"), OnCopyClicked, ElementBounds.Fixed(0, clipY, 163, 28), EnumButtonStyle.Normal)
                  .AddButton(Loc.L("btn-paste"), OnPasteClicked, ElementBounds.Fixed(177, clipY, 163, 28), EnumButtonStyle.Normal);
 

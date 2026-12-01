@@ -48,6 +48,11 @@
       <HintPath>$(GameDir)\Lib\Newtonsoft.Json.dll</HintPath>
       <Private>false</Private>
     </Reference>
+    <!-- CairoFont.GetTextExtents 返回 TextExtents，定义在这个程序集里；只用于量文字宽度 -->
+    <Reference Include="cairo-sharp">
+      <HintPath>$(GameDir)\Lib\cairo-sharp.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
   </ItemGroup>
 
 </Project>
