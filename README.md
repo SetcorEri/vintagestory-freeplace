@@ -6,7 +6,7 @@ This project is developed with AI.
 
 一个给《复古物语》(Vintage Story) 用的独立小 mod：原版把物品放上工具架、地面、书架、展示柜时，位置和朝向是写死在渲染里的；这个 mod 让**每一件**摆放的物品都能单独微调位置和旋转，数值存在物品自己身上，可一键恢复默认。
 
-独立 mod，不依赖《自由锻造 / FreeForge》，两者互不影响。
+独立 mod，不依赖任何其他 mod，也不会改动别的 mod 的文件，装上就能用。
 
 ---
 
@@ -62,6 +62,10 @@ This project is developed with AI.
 - 地面存储的"堆叠（Stacking）"布局不走单件变换，无法微调。
 - 地面存储里物品温度 ≥ 500°C 时会切到 `GroundStorageRenderer`（`ModelTransformsRenderer` 路径），绕开网格烘焙，微调不生效；常温物品正常。
 - 烹饪锅（Cooking Pot）是独立方块实体，不属于摆设系统，不在范围内。
+
+### 卸载
+
+卸载 mod 不会丢物品：槽位里的东西一件不少，只是恢复成原版的整齐摆放；微调值写在物品自身的属性里，重新装回 mod 后会再次读取，摆回去还是原来的样子。
 
 ### 兼容
 
@@ -135,6 +139,10 @@ Restart the game after editing.
 - Ground storage "Stacking" layout does not go through per-item transforms.
 - Items hotter than 500 °C in ground storage switch to `GroundStorageRenderer` (`ModelTransformsRenderer`), bypassing baked meshes, so tweaks do not apply. Cold items are fine.
 - Cooking Pot is a separate block entity and is not part of the display system.
+
+### Uninstalling
+
+Removing the mod loses nothing: items stay in their slots and simply fall back to vanilla placement. The tweaks live in the item's own attributes, so reinstalling the mod reads them back and the poses return.
 
 ### Compatibility
 
