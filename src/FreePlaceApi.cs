@@ -12,10 +12,10 @@ namespace FreePlace
     /// </summary>
     public static class FreePlaceApi
     {
-        /// <summary>所有微调都挂在这个根键下，方便外部判断“这件物品有没有被改过”。</summary>
+        /// <summary>所有微调都挂在这个根键下，方便外部判断"这件物品有没有被改过"。</summary>
         public const string RootKey = PlacePose.RootKey;
 
-        /// <summary>这件物品在某个摆放场合下的微调是否非零（也就是“被调过”）。</summary>
+        /// <summary>这件物品在某个摆放场合下的微调是否非零（也就是"被调过"）。</summary>
         public static bool Has(ItemStack stack, PoseTarget kind) => PlacePose.HasValues(stack, kind);
 
         /// <summary>取某个轴的微调量（位移单位是格，旋转单位是度），没有就是 0。</summary>
@@ -24,7 +24,7 @@ namespace FreePlace
         /// <summary>直接写某个轴的绝对值，逐格 0.05 / 逐度 5 那种增量由调用方自己算。</summary>
         public static void Set(ItemStack stack, PoseTarget kind, int axis, float value) => PlacePose.SetAxis(stack, kind, axis, value);
 
-        /// <summary>把某一场合下的微调整份清掉，等于回到“没有微调”的状态。</summary>
+        /// <summary>把某一场合下的微调整份清掉，等于回到"没有微调"的状态。</summary>
         public static void Reset(ItemStack stack, PoseTarget kind) => PlacePose.ResetTarget(stack, kind);
 
         /// <summary>把某一场合下的六个轴一次读完：下标 0..2 是 x/y/z，3..5 是 rx/ry/rz。</summary>
