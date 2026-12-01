@@ -58,7 +58,7 @@ This project is developed with AI.
 
 - 地面存储的"堆叠（Stacking）"布局不走单件变换，无法微调。
 - 地面存储里物品温度 ≥ 500°C 时会切到 `GroundStorageRenderer`（`ModelTransformsRenderer` 路径），绕开网格烘焙，微调不生效；常温物品正常。
-- 烹饪锅（Cooking Pot）是独立方块实体，不属于摆设系统，不在范围内。
+- 装满食物的烹饪锅（Cooking Pot）是独立方块实体，不属于摆设系统，不在范围内。
 
 ### 兼容
 
