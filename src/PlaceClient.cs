@@ -42,9 +42,9 @@ namespace FreePlace
     }
 
     /// <summary>
-    /// 摆放微调窗口：X / Y / Z 位移和 RX / RY / RZ 旋转各一对 ± 按钮，
+    /// 摆放微调窗口：左列 X / Y / Z 位移，右列 RX / RY / RZ 旋转，各一对 ± 按钮，
     /// 步进从配置文件读（位移 0.02 格、旋转 1 度）；按住按钮会连续发（先等 0.32 秒，之后每 40 毫秒一次）。
-    /// 另外有"恢复默认"和"关闭"。每次点击只改"正看着的这一个物品"。
+    /// 另外有"恢复默认"、"复制坐标"、"粘贴坐标"和"关闭"。每次点击只改"指针所指的这一个物品"。
     /// </summary>
     public class GuiDialogPlacePose : GuiDialog
     {
@@ -77,20 +77,27 @@ namespace FreePlace
                 .AddShadedDialogBG(bgBounds, true, 5, 0.75f)
                 .AddDialogTitleBar(Title(), OnTitleBarCloseClicked)
                 .BeginChildElements(bgBounds)
-                .AddStaticText(Loc.L("ui-hint", Num(PlacePose.StepFor(0)), Num(PlacePose.StepFor(3))), font, ElementBounds.Fixed(0, 26, 340, 36));
+                .AddStaticText(Loc.L("ui-hint-1", Num(PlacePose.StepFor(0)), Num(PlacePose.StepFor(3))), font, ElementBounds.Fixed(0, 26, 340, 20))
+                .AddStaticText(Loc.L("ui-hint-2"), font, ElementBounds.Fixed(0, 46, 340, 20));
 
+            // 左列 X/Y/Z 位移，右列 RX/RY/RZ 旋转，两边各三行
             for (int i = 0; i < 6; i++)
             {
                 int axis = i;
-                float y = 66 + i * 30;
-                compo.AddStaticText(AxisLabel(axis), font, ElementBounds.Fixed(0, y + 4, 34, 24));
-                compo.AddInteractiveElement(new RepeatButton(capi, "−", font, ElementBounds.Fixed(40, y, 36, 26), () => Step(axis, -1f)), "fp-minus-" + axis);
-                compo.AddInteractiveElement(new RepeatButton(capi, "+", font, ElementBounds.Fixed(80, y, 36, 26), () => Step(axis, 1f)), "fp-plus-" + axis);
+                float baseX = axis >= 3 ? 170 : 0;
+                float y = 78 + (axis % 3) * 30;
+                compo.AddStaticText(AxisLabel(axis), font, ElementBounds.Fixed(baseX, y + 4, 44, 24));
+                compo.AddInteractiveElement(new RepeatButton(capi, "−", font, ElementBounds.Fixed(baseX + 50, y, 48, 26), () => Step(axis, -1f)), "fp-minus-" + axis);
+                compo.AddInteractiveElement(new RepeatButton(capi, "+", font, ElementBounds.Fixed(baseX + 102, y, 48, 26), () => Step(axis, 1f)), "fp-plus-" + axis);
             }
 
-            float bottom = 66 + 6 * 30 + 10;
-            compo.AddButton(Loc.L("btn-reset"), OnResetClicked, ElementBounds.Fixed(0, bottom, 130, 28), EnumButtonStyle.Normal)
-                 .AddButton(Loc.L("btn-close"), OnCloseClicked, ElementBounds.Fixed(140, bottom, 90, 28), EnumButtonStyle.Normal)
+            float clipY = 78 + 3 * 30 + 8;
+            compo.AddButton(Loc.L("btn-copy"), OnCopyClicked, ElementBounds.Fixed(0, clipY, 163, 28), EnumButtonStyle.Normal)
+                 .AddButton(Loc.L("btn-paste"), OnPasteClicked, ElementBounds.Fixed(177, clipY, 163, 28), EnumButtonStyle.Normal);
+
+            float bottom = clipY + 34;
+            compo.AddButton(Loc.L("btn-reset"), OnResetClicked, ElementBounds.Fixed(0, bottom, 163, 28), EnumButtonStyle.Normal)
+                 .AddButton(Loc.L("btn-close"), OnCloseClicked, ElementBounds.Fixed(177, bottom, 163, 28), EnumButtonStyle.Normal)
                  .EndChildElements();
 
             SingleComposer = compo.Compose();
@@ -190,6 +197,35 @@ namespace FreePlace
                 Bz = pos.Z,
                 SelIndex = selIndex,
                 SlotId = slotId
+            });
+        }
+
+        private bool OnCopyClicked()
+        {
+            SendClip(false);
+            return true;
+        }
+
+        private bool OnPasteClicked()
+        {
+            SendClip(true);
+            return true;
+        }
+
+        /// <summary>复制 / 粘贴都走服务端：剪贴板放在服务端，粘的时候由服务端把六个值写进目标物品。</summary>
+        private void SendClip(bool paste)
+        {
+            if (pos == null) return;
+
+            capi.Network.GetChannel(PlaceModSystem.ChannelName).SendPacket(new PoseClipMessage
+            {
+                Kind = (int)kind,
+                Bx = pos.X,
+                By = pos.Y,
+                Bz = pos.Z,
+                SelIndex = selIndex,
+                SlotId = slotId,
+                Paste = paste
             });
         }
 
@@ -328,6 +364,40 @@ namespace FreePlace
                 }
             }
             PlacePose.Refresh(capi, pos);
+        }
+
+        /// <summary>复制 / 粘贴的回话：Code 2 是复制好了，1 是剪贴板空的，0 是把六个值粘到这一件上了。</summary>
+        public static void OnApply(ICoreClientAPI capi, PoseApplyMessage msg)
+        {
+            if (msg.Code == 2)
+            {
+                capi.ShowChatMessage("[freeplace] " + Loc.L("msg-copied"));
+                return;
+            }
+            if (msg.Code == 1)
+            {
+                capi.ShowChatMessage("[freeplace] " + Loc.L("err-clip-empty"));
+                return;
+            }
+
+            BlockPos pos = new BlockPos(msg.Bx, msg.By, msg.Bz);
+            BlockEntity be = capi.World.BlockAccessor.GetBlockEntity(pos);
+            if (be != null)
+            {
+                ItemSlot slot = PlacePose.ResolveSlot(be, msg.SelIndex, msg.SlotId);
+                PoseTarget kind = (PoseTarget)msg.Kind;
+                if (slot?.Itemstack != null)
+                {
+                    PlacePose.SetAxis(slot.Itemstack, kind, 0, msg.X);
+                    PlacePose.SetAxis(slot.Itemstack, kind, 1, msg.Y);
+                    PlacePose.SetAxis(slot.Itemstack, kind, 2, msg.Z);
+                    PlacePose.SetAxis(slot.Itemstack, kind, 3, msg.RX);
+                    PlacePose.SetAxis(slot.Itemstack, kind, 4, msg.RY);
+                    PlacePose.SetAxis(slot.Itemstack, kind, 5, msg.RZ);
+                }
+            }
+            PlacePose.Refresh(capi, pos);
+            capi.ShowChatMessage("[freeplace] " + Loc.L("msg-pasted"));
         }
     }
 }
