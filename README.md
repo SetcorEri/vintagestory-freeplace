@@ -52,7 +52,7 @@ This project is developed with AI.
 
 ### 命令
 
-- `/freeplace info` —— 看当前看着的物品的数值
+- `/freeplace` —— 显示 mod 运行状态
 - `/freeplace reset` —— 清掉当前这件物品的微调
 - `/freeplace ui` —— 直接开窗口
 
@@ -124,8 +124,8 @@ Restart the game after editing.
 
 ### Commands
 
-- `/freeplace info` — print the values of the item you are looking at
-- `/freeplace reset` — clear the tweaks of that item
+- `/freeplace` — print the mod status line
+- `/freeplace reset` — clear the tweaks of the item you are looking at
 - `/freeplace ui` — open the dialog directly
 
 ### Known limitations
