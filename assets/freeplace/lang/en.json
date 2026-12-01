@@ -21,7 +21,7 @@
   "msg-pasted": "Pose pasted",
 
   "cmd-desc": "Free Place: adjust the position and rotation of placed items",
-  "cmd-desc-info": "Look at a tool rack / ground item / bookshelf / display case, then press [ or ctrl+right-click",
+  "cmd-desc-info": "Look at a tool rack / ground item / bookshelf / display case, then press [ to open the window",
   "cmd-reset-desc": "Reset the item you are looking at to its default position",
   "cmd-ui-desc": "Open the adjust window for the item you are looking at",
   "status-line": "Free Place v{0} running"
