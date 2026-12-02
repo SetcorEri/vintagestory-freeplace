@@ -1,41 +1,29 @@
-# 自由摆放 / Free Place
+# 自由摆放
 
-**本项目使用 AI 进行开发。**
+[English](README.en.md)
 
-This project is developed with AI.
+为《复古物语》（Vintage Story）中已经摆好的物品调整位置和旋转。你可以把工具架上的一把刀向旁边挪一点，也可以调好一本书，再把同一组参数粘贴到另一本书上。
 
-一个给《复古物语》(Vintage Story) 用的独立小 mod：原版把物品放上工具架、地面、书架、展示柜时，位置和朝向是写死在渲染里的；这个 mod 让**每一件**摆放的物品都能单独微调位置和旋转，数值存在物品自己身上，可一键恢复默认。
+## 安装
 
-独立 mod，不依赖任何其他 mod，也不会改动别的 mod 的文件，装上就能用。
+将 `freeplace-<版本>.zip` 原样放进游戏**数据目录**下的 `Mods/` 文件夹，然后重启游戏。多人游戏要在服务端和玩家客户端都安装此模组，调整由服务端保存。无需安装其他第三方模组。
 
----
+项目面向 Vintage Story 1.22 和 1.23，已使用 1.22.7 和 1.23.0-pre.2 的游戏程序集编译通过。
 
-## 中文
+## 调整物品
 
-### 支持范围
+1. 将准星对准工具架、地面存储、展示柜、卷轴架或书架上要调整的物品。按默认热键 `[`，或按住 `Ctrl` 并单击鼠标右键，打开调整窗口。
+2. 左列的 `X`、`Y`、`Z` 调整位移，单位为格。右列的 `RX`、`RY`、`RZ` 绕物品自身中心旋转，单位为度。单击 `-` 或 `+` 调整一步，按住约 320 毫秒后，每隔约 40 毫秒再调整一步。
+3. 要沿用这组参数，点击**复制参数**，关闭窗口，再对准另一件物品打开窗口，点击**粘贴参数**。每位玩家在服务端有独立的临时剪贴板。
+4. 点击**恢复默认**即可清除当前物品在这类摆放位置的六项参数。
 
-凡是走原版"摆上去显示"那一套的方块都覆盖：
+窗口打开时会选定槽位。参数保存在该槽位的物品堆叠上，并按摆放类型分开记录。卸载模组后，物品仍在原槽位，按游戏默认方式显示。重新安装后，模组会再次读取物品上保留的参数。
 
-- 工具架（Tool Rack）
-- 地面存储（Ground Storage）——用 `GetSlotAt` 按鼠标点在格子里的象限定位
-- 展示柜（Display Case）
-- 卷轴架（Scroll Rack）
-- 书架 / 书柜（Bookshelf）——新旧两套渲染系统都挂（`BlockEntityDisplay` 与 `BEBehaviorDisplay`）
+调整、复制、粘贴和恢复默认都需要目标位于当前维度的交互范围内，并且玩家拥有该方块的使用权限。打开窗口后走远或失去领地权限，服务端会拒绝后续操作。
 
-### 用法
+## 配置与命令
 
-1. 用热键 **`[`**（左方括号）对着方块打开窗口（想换键改配置文件里的 `Hotkey`）。
-2. 窗口左列是 `X` `Y` `Z` 位移，右列是 `RX` `RY` `RZ` 旋转，每行一个 `−` 一个 `+`。
-3. 单击走一步；**按住不放会连发**（先等 0.32 秒，之后每 40 毫秒一步）。
-4. `恢复默认` 把这一件物品的所有数值清掉，回到调整前的姿态。
-5. `复制坐标` 记下这一件的六个值；对着别的物品点 `粘贴坐标`，就把同一套姿态套上去，适合批量摆一架子书或一排刀。
-6. 关闭窗口后重新看一眼，网格会立刻重画。
-
-一格里摆多件物品时（比如地面 4 格、书架 4 格），**鼠标指向哪一件就改哪一件**：定位规则按各方块自己的方式走（地面按点击象限，书架按 `SelectionBoxIndex − 5`，其余按 `SelectionBoxIndex`，行为版书架按 slotId）。
-
-### 配置
-
-首次启动会在 `ModConfig/freeplace-client.json` 生成：
+客户端首次启动时会在数据目录生成 `ModConfig/freeplace-client.json`。编辑后重启游戏生效。
 
 ```json
 {
@@ -45,124 +33,39 @@ This project is developed with AI.
 }
 ```
 
-- `Hotkey`：`GlKeys` 里的键名，比如 `BracketLeft`、`BracketRight`、`J`、`K`。
-- `MoveStep`：位移步进，单位格，默认 0.02。
-- `RotStep`：旋转步进，单位**度**，默认 1。想更细可以写 `0.2`，但 0.02 度肉眼看不出来。
+| 配置项 | 用途 |
+| --- | --- |
+| `Hotkey` | 打开窗口的 `GlKeys` 键名，例如 `BracketLeft`、`BracketRight` 或 `J`。旧配置中的 `H` 会在启动时迁移为 `BracketLeft`。 |
+| `MoveStep` | 每步移动的格数，默认 `0.02`。自定义值须大于 `0.0005`。 |
+| `RotStep` | 每步旋转的度数，默认 `1`。自定义值须大于 `0.0005`。 |
 
-改完重启游戏生效。
+| 命令 | 作用 |
+| --- | --- |
+| `/freeplace` | 显示模组版本和运行状态。 |
+| `/freeplace ui` | 打开准星所指物品的调整窗口。 |
+| `/freeplace reset` | 恢复准星所指物品在当前摆放类型下的默认位置和旋转。 |
 
-### 命令
+## 已知限制
 
-- `/freeplace` —— 显示 mod 运行状态
-- `/freeplace reset` —— 清掉当前这件物品的微调
-- `/freeplace ui` —— 直接开窗口
+- 地面存储的堆叠布局（`Stacking`）使用独立的渲染路径，无法逐件微调。
+- 当同一处地面存储中有物品达到 500 °C 时，游戏会切换渲染器，这处地面存储的摆放微调暂时不可见。
+- 烹饪锅使用独立的方块实体，无法通过本模组调整。
 
-### 已知限制
+## 从源码构建
 
-- 地面存储的"堆叠（Stacking）"布局不走单件变换，无法微调。
-- 地面存储里物品温度 ≥ 500°C 时会切到 `GroundStorageRenderer`（`ModelTransformsRenderer` 路径），绕开网格烘焙，微调不生效；常温物品正常。
-- 烹饪锅（Cooking Pot）是独立方块实体，不属于摆设系统，不在范围内。
-
-### 卸载
-
-卸载 mod 不会丢物品：槽位里的东西一件不少，只是恢复成原版的整齐摆放；微调值写在物品自身的属性里，重新装回 mod 后会再次读取，摆回去还是原来的样子。
-
-### 兼容
-
-1.22 与 1.23 都能跑：两份游戏 DLL 都基于 `System.Runtime 10.0.0.0`，工程直接用 `net10.0` 编一份产物通用。
-
-### 编译
-
-需要 .NET SDK 10。工程引用游戏目录下的 DLL，用 `GameDir` 指定：
+需要支持 `net10.0` 的 .NET SDK（如 .NET 10 SDK）和游戏安装目录中的 DLL。在仓库根目录运行以下 PowerShell 命令，将示例路径替换为本机路径。
 
 ```powershell
-dotnet build -c Release -p:GameDir="E:\复古物语\1.22.7"
+$gameDir = 'C:\Games\VintageStory'
+dotnet build FreePlace.csproj -c Release "-p:GameDir=$gameDir"
 ```
 
-或者用 `build.ps1`（默认打包到 `dist`，加 `-Install` 直接装进数据目录 Mods）：
+DLL 输出到 `bin/Release/FreePlace.dll`。要生成包含语言资源的可安装 ZIP，可直接运行打包脚本，脚本会先编译再生成 `dist/freeplace-<版本>.zip`。
 
 ```powershell
-pwsh -File .\build.ps1 -GameDir "E:\复古物语\1.22.7" -DataDir "E:\复古物语\1.23" -Install
+.\build.ps1 -GameDir $gameDir
 ```
 
----
+如需同时安装，可追加 `-Install -DataDir 'C:\Games\VintageStoryData'`。脚本先在目标 `Mods/` 中校验并替换新包，成功后才清理其他 Free Place 发行包。清理时会核对文件名、包内版本号和模组 ID。重命名的备份会保留；若目标文件名已被其他模组占用，安装会停止。
 
-## English
-
-### What it covers
-
-Any block that uses vanilla's "display an item on it" rendering path:
-
-- Tool Rack
-- Ground Storage (located by `GetSlotAt`, using the quadrant of the hit position)
-- Display Case
-- Scroll Rack
-- Bookshelf (both rendering systems are patched: `BlockEntityDisplay` and the newer `BEBehaviorDisplay`)
-
-### Usage
-
-1. Press **`[`** (left bracket) while looking at the block (change it via `Hotkey` in the config file).
-2. The left column is `X` `Y` `Z` for offset, the right column is `RX` `RY` `RZ` for rotation, each with `−` and `+`.
-3. One click moves one step; **holding the button repeats** (320 ms initial delay, then a step every 40 ms).
-4. `Reset` clears every stored value for that single item, restoring the vanilla transform.
-5. `Copy pose` remembers the six values of this item; `Paste pose` stamps the same set onto another item — handy for furnishing a whole shelf or a row of knives at once.
-6. Reopen the block and the mesh is rebuilt immediately.
-
-When a slot holds several items (ground storage 4-slot, bookshelf 4-slot), **the item under your cursor is the one that moves** — each block type resolves its own slot (ground storage by hit quadrant, bookshelf by `SelectionBoxIndex − 5`, others by `SelectionBoxIndex`, behaviour-based shelves by slot id).
-
-### Config
-
-`ModConfig/freeplace-client.json` is generated on first launch:
-
-```json
-{
-  "Hotkey": "BracketLeft",
-  "MoveStep": 0.02,
-  "RotStep": 1.0
-}
-```
-
-- `Hotkey`: a `GlKeys` name, e.g. `BracketLeft`, `BracketRight`, `J`, `K`.
-- `MoveStep`: offset step in blocks, default `0.02`.
-- `RotStep`: rotation step in **degrees**, default `1`. `0.02` degrees is invisible to the eye.
-
-Restart the game after editing.
-
-### Commands
-
-- `/freeplace` — print the mod status line
-- `/freeplace reset` — clear the tweaks of the item you are looking at
-- `/freeplace ui` — open the dialog directly
-
-### Known limitations
-
-- Ground storage "Stacking" layout does not go through per-item transforms.
-- Items hotter than 500 °C in ground storage switch to `GroundStorageRenderer` (`ModelTransformsRenderer`), bypassing baked meshes, so tweaks do not apply. Cold items are fine.
-- Cooking Pot is a separate block entity and is not part of the display system.
-
-### Uninstalling
-
-Removing the mod loses nothing: items stay in their slots and simply fall back to vanilla placement. The tweaks live in the item's own attributes, so reinstalling the mod reads them back and the poses return.
-
-### Compatibility
-
-Works on both 1.22 and 1.23: the game DLLs of both versions target `System.Runtime 10.0.0.0`, so a single `net10.0` build serves both.
-
-### Building
-
-.NET SDK 10 required. Point `GameDir` at your install:
-
-```powershell
-dotnet build -c Release -p:GameDir="<path to Vintage Story>"
-```
-
-## 更新日志 / Changelog
-
-完整记录见 [CHANGELOG.md](CHANGELOG.md)。
-
-- **1.0.2**（当前）—— 新增「复制坐标 / 粘贴坐标」，窗口改成左右两列（左位移、右旋转），修复橱柜类方块上物品反复调整后变透明的问题。
-- **1.0.0** —— 首发：六轴逐件微调、按住连发、恢复默认。
-
-## License
-
-MIT
+本项目使用 AI 辅助开发，采用 MIT 许可证。[更新日志](CHANGELOG.md) · [许可证](LICENSE)

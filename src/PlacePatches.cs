@@ -5,10 +5,7 @@ using Vintagestory.GameContent;
 
 namespace FreePlace
 {
-    /// <summary>
-    /// 展示方块（书架 / 展示柜 / 地面存储）的网格缓存键原本只有物品代码，
-    /// 这里补上这一件物品的微调数值，否则同代码的两件物品会共用一份网格。
-    /// </summary>
+    // 同款物品可以有不同的摆放参数，展示网格的缓存键也需要区分它们。
     [HarmonyPatch(typeof(BlockEntityDisplay), "getMeshCacheKey")]
     public class PatchDisplayCacheKey
     {
@@ -23,10 +20,7 @@ namespace FreePlace
         }
     }
 
-    /// <summary>
-    /// 展示方块摆好默认变换之后再叠加上这件物品自己的微调。
-    /// onDisplayTransform / onshelfTransform / groundStorageTransform 三条路最终都会走到这里。
-    /// </summary>
+    // 原版先决定物品在方块上的基础姿态，Postfix 再叠加玩家的调整。
     [HarmonyPatch(typeof(BlockEntityDisplay), "applyDefaultTranforms")]
     public class PatchDisplayTransforms
     {
@@ -43,10 +37,7 @@ namespace FreePlace
         }
     }
 
-    /// <summary>
-    /// 工具架：原版把每格的网格缩放、平移、旋转摆好后，再叠加这一格的微调。
-    /// 网格是原地改的，所以用 skipIfSame 防止重复贴同一份数值。
-    /// </summary>
+    // 工具架按槽位生成网格。对同一网格再次调用时，相同的变换只能应用一次。
     [HarmonyPatch(typeof(BlockEntityToolrack), "loadToolMeshes")]
     public class PatchToolrackMeshes
     {
@@ -69,10 +60,7 @@ namespace FreePlace
         }
     }
 
-    /// <summary>
-    /// 新版书架 / 书柜 / 橱柜这一套用的是方块行为 BEBehaviorDisplay，不是 BlockEntityDisplay，
-    /// 所以缓存键和变换要单独挂一遍，否则这些方块上的东西调不动。
-    /// </summary>
+    // 书柜和橱柜也可能通过展示行为生成网格，需要单独扩展该行为的缓存键。
     [HarmonyPatch(typeof(BEBehaviorDisplay), "getMeshCacheKey")]
     public class PatchBehaviorCacheKey
     {
