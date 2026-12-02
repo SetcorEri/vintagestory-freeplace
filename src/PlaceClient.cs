@@ -5,25 +5,22 @@ using Vintagestory.API.MathTools;
 
 namespace FreePlace
 {
-    /// <summary>客户端本地设置，存在 ModConfig 目录，改热键和步进都不用重新打包。</summary>
+    /// <summary>客户端从 <c>ModConfig/freeplace-client.json</c> 加载的热键与步长。</summary>
     public class FreePlaceClientConfig
     {
         public const string DefaultHotkey = "BracketLeft";
 
-        /// <summary>打开窗口的热键，默认左方括号 [ 。填 GlKeys 里的键名，比如 BracketLeft / BracketRight / J / K。</summary>
+        /// <summary>打开调整窗口的 <see cref="GlKeys"/> 键名，默认为左方括号。</summary>
         public string Hotkey { get; set; } = DefaultHotkey;
 
-        /// <summary>位移每按一次走多少格，默认 0.02。</summary>
+        /// <summary>每步位移的格数。</summary>
         public float MoveStep { get; set; } = 0.02f;
 
-        /// <summary>旋转每按一次转多少度，默认 1 度（0.02 度肉眼看不出来）。</summary>
+        /// <summary>每步旋转的度数。</summary>
         public float RotStep { get; set; } = 1f;
     }
 
-    /// <summary>
-    /// 按下就生效的按钮。原版按钮是"松开时"才触发 onClick，
-    /// 想要按住连发必须在按下那一刻就开始。
-    /// </summary>
+    /// <summary>按下鼠标即触发首步，使单击和长按共用同一个起点。</summary>
     public class RepeatButton : GuiElementTextButton
     {
         private readonly Action onPress;
@@ -41,11 +38,7 @@ namespace FreePlace
         }
     }
 
-    /// <summary>
-    /// 摆放微调窗口：X / Y / Z 位移和 RX / RY / RZ 旋转各一对 ± 按钮，
-    /// 步进从配置文件读（位移 0.02 格、旋转 1 度）；按住按钮会连续发（先等 0.32 秒，之后每 40 毫秒一次）。
-    /// 另外有"恢复默认"和"关闭"。每次点击只改"正看着的这一个物品"。
-    /// </summary>
+    /// <summary>调整开窗时选定的槽位。移动准星后，窗口仍指向原槽位。</summary>
     public class GuiDialogPlacePose : GuiDialog
     {
         private readonly PoseTarget kind;
@@ -73,8 +66,7 @@ namespace FreePlace
 
             CairoFont font = CairoFont.WhiteSmallText();
 
-            // 英文比中文长，一行放不下会自动折行，折成几行要把下面的控件整体下移，
-            // 否则第二行说明会叠在折行出来的文字上。所以先量宽度，按行数算高度，不写死坐标。
+            // 按译文宽度估算第一条提示的行数，给第二条提示和按钮留出空间。
             string hint1 = Loc.L("ui-hint-1", Num(PlacePose.StepFor(0)), Num(PlacePose.StepFor(3)));
             string hint2 = Loc.L("ui-hint-2");
 
@@ -94,14 +86,13 @@ namespace FreePlace
                 .AddStaticText(hint1, font, ElementBounds.Fixed(0, 26, hintWidth, hint1Height))
                 .AddStaticText(hint2, font, ElementBounds.Fixed(0, hint2Y, hintWidth, 20));
 
-            // 左列 X/Y/Z 位移，右列 RX/RY/RZ 旋转，两边各三行
             for (int i = 0; i < 6; i++)
             {
                 int axis = i;
                 float baseX = axis >= 3 ? 170 : 0;
                 float y = rowsY + (axis % 3) * 30;
                 compo.AddStaticText(AxisLabel(axis), font, ElementBounds.Fixed(baseX, y + 4, 44, 24));
-                // 用 ASCII 的减号：U+2212 在部分语言的默认字体里没有字形，会显示成方块
+                // 部分游戏字体缺少 U+2212，按钮使用 ASCII 减号。
                 compo.AddInteractiveElement(new RepeatButton(capi, "-", font, ElementBounds.Fixed(baseX + 50, y, 48, 26), () => Step(axis, -1f)), "fp-minus-" + axis);
                 compo.AddInteractiveElement(new RepeatButton(capi, "+", font, ElementBounds.Fixed(baseX + 102, y, 48, 26), () => Step(axis, 1f)), "fp-plus-" + axis);
             }
@@ -146,7 +137,7 @@ namespace FreePlace
         {
             if (repeatAxis < 0) return;
 
-            // 松开鼠标就停。这里读的是原始按键状态，跟对话框是否抢焦点无关
+            // 即使对话框失焦，也能通过鼠标按键状态结束连发。
             if (!capi.Input.MouseButton.Left)
             {
                 StopRepeat();
@@ -208,7 +199,7 @@ namespace FreePlace
                 Axis = axis,
                 Delta = PlacePose.StepFor(axis) * dir,
                 Bx = pos.X,
-                By = pos.Y,
+                By = pos.InternalY,
                 Bz = pos.Z,
                 SelIndex = selIndex,
                 SlotId = slotId
@@ -227,7 +218,6 @@ namespace FreePlace
             return true;
         }
 
-        /// <summary>复制 / 粘贴都走服务端：剪贴板放在服务端，粘的时候由服务端把六个值写进目标物品。</summary>
         private void SendClip(bool paste)
         {
             if (pos == null) return;
@@ -236,7 +226,7 @@ namespace FreePlace
             {
                 Kind = (int)kind,
                 Bx = pos.X,
-                By = pos.Y,
+                By = pos.InternalY,
                 Bz = pos.Z,
                 SelIndex = selIndex,
                 SlotId = slotId,
@@ -252,7 +242,7 @@ namespace FreePlace
             {
                 Kind = (int)kind,
                 Bx = pos.X,
-                By = pos.Y,
+                By = pos.InternalY,
                 Bz = pos.Z,
                 SelIndex = selIndex,
                 SlotId = slotId
@@ -288,7 +278,7 @@ namespace FreePlace
             else
             {
                 Cfg = loaded;
-                // 上一版默认是 H，读到 H 就当还没改过，换成 [ 并存回去
+                // 迁移旧版默认键 H。配置中没有记录它是否由玩家手动指定。
                 if (string.IsNullOrEmpty(Cfg.Hotkey) || Cfg.Hotkey.Trim().Equals("H", StringComparison.OrdinalIgnoreCase))
                 {
                     Cfg.Hotkey = FreePlaceClientConfig.DefaultHotkey;
@@ -307,7 +297,6 @@ namespace FreePlace
             });
         }
 
-        /// <summary>热键从配置文件读，写成 GlKeys 里的名字，读不出来就回落到 [。</summary>
         private static GlKeys ParseKey(string name)
         {
             if (string.IsNullOrEmpty(name)) return GlKeys.LBracket;
@@ -322,7 +311,8 @@ namespace FreePlace
             if (OpenForLooking(capi)) e.Handled = true;
         }
 
-        /// <summary>按玩家正看着的方块打开对应的那套微调。返回 true 表示已经打开。</summary>
+        /// <summary>为当前准星指向的物品请求打开调整窗口。</summary>
+        /// <returns>找到有物品的槽位并发起开窗请求时返回 <see langword="true"/>。</returns>
         public static bool OpenForLooking(ICoreClientAPI capi)
         {
             IPlayer player = capi.World?.Player;
@@ -357,7 +347,7 @@ namespace FreePlace
             dialog.TryOpen();
         }
 
-        /// <summary>服务端回话：先把本地的这一份数值同步过来，再让方块重画。</summary>
+        /// <summary>处理服务端的开窗请求，或同步目标槽位的参数并刷新网格。</summary>
         public static void OnRefresh(ICoreClientAPI capi, PoseRefreshMessage msg)
         {
             if (msg.Reset == 2)
@@ -381,7 +371,7 @@ namespace FreePlace
             PlacePose.Refresh(capi, pos);
         }
 
-        /// <summary>复制 / 粘贴的回话：Code 2 是复制好了，1 是剪贴板空的，0 是把六个值粘到这一件上了。</summary>
+        /// <summary>显示剪贴板操作结果，并在粘贴成功后更新目标网格。</summary>
         public static void OnApply(ICoreClientAPI capi, PoseApplyMessage msg)
         {
             if (msg.Code == 2)

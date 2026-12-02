@@ -11,7 +11,7 @@ using Vintagestory.GameContent;
 
 namespace FreePlace
 {
-    /// <summary>摆放目标：工具架 / 地面 / 书架 / 展示柜（其它 BlockEntityDisplay 派生）。</summary>
+    /// <summary>物品保存摆放参数时使用的分类。同一物品在不同类型下可有独立的姿态。</summary>
     public enum PoseTarget
     {
         Rack = 0,
@@ -20,11 +20,11 @@ namespace FreePlace
         Display = 3
     }
 
-    /// <summary>
-    /// 每个物品堆叠自己的摆放微调：
-    /// 数据存在 ItemStack.Attributes["freeplace"][目标名] 下，键为 x/y/z（位移，单位格）和 rx/ry/rz（旋转，单位度）。
-    /// 都为零就等于原版，所以"恢复默认"= 直接把这一份子树删掉。
-    /// </summary>
+    /// <summary>将物品属性中的摆放参数应用于对应类型的展示网格。</summary>
+    /// <remarks>
+    /// 每种摆放类型独占 <c>ItemStack.Attributes["freeplace"]</c> 下的一棵子树。
+    /// <c>x/y/z</c> 表示位移（格），<c>rx/ry/rz</c> 表示旋转（度）。
+    /// </remarks>
     public static class PlacePose
     {
         public const string RootKey = "freeplace";
@@ -36,14 +36,14 @@ namespace FreePlace
         public const string KRY = "ry";
         public const string KRZ = "rz";
 
-        /// <summary>位移每次 0.02 格。</summary>
+        /// <summary>配置步长无效时使用的位移步长，单位为格。</summary>
         public const float MoveStep = 0.02f;
-        /// <summary>旋转每次 0.02 度。</summary>
+        /// <summary>旋转步长无效时使用的度数。新配置的默认值见 <see cref="FreePlaceClientConfig.RotStep"/>。</summary>
         public const float RotStep = 0.02f;
 
         private const float DegToRad = (float)(Math.PI / 180.0);
 
-        // 工具架的网格是原地修改的，同一块网格重复打补丁会越转越偏，这里记一下已经贴过哪份数值
+        // 工具架原地修改网格，用弱引用记录上次变换，避免相同变换重复累加。
         private static readonly ConditionalWeakTable<MeshData, string> Applied = new ConditionalWeakTable<MeshData, string>();
 
         public static string Key(PoseTarget t)
@@ -78,7 +78,7 @@ namespace FreePlace
             return sub == null ? 0f : sub.GetFloat(AxisKey(axis), 0f);
         }
 
-        /// <summary>实际步进从客户端配置读（位移默认 0.02 格、旋转默认 1 度），读不到就用常量兜底。</summary>
+        /// <summary>读取对应轴的客户端步长。配置值须大于 0.0005，否则使用该轴的备用步长。</summary>
         public static float StepFor(int axis)
         {
             float v = IsRotation(axis) ? PlaceClient.Cfg.RotStep : PlaceClient.Cfg.MoveStep;
@@ -86,14 +86,14 @@ namespace FreePlace
             return IsRotation(axis) ? RotStep : MoveStep;
         }
 
-        /// <summary>读出某个目标那一份子树（不存在返回 null，不做任何创建）。</summary>
+        /// <summary>读取已有的属性子树，缺失时返回 <see langword="null"/>。</summary>
         public static ITreeAttribute Sub(ItemStack stack, PoseTarget t)
         {
             ITreeAttribute root = stack?.Attributes?.GetTreeAttribute(RootKey);
             return root?.GetTreeAttribute(Key(t));
         }
 
-        /// <summary>写入某个轴的绝对值（只在服务端用）。</summary>
+        /// <summary>写入单轴绝对值，按需创建属性子树。服务端保存和客户端同步均使用此方法。</summary>
         public static void SetAxis(ItemStack stack, PoseTarget t, int axis, float value)
         {
             if (stack?.Attributes == null) return;
@@ -113,7 +113,7 @@ namespace FreePlace
             sub.SetFloat(AxisKey(axis), value);
         }
 
-        /// <summary>把某个目标整份微调删掉，等于恢复成原版坐标。</summary>
+        /// <summary>移除指定摆放类型的子树。最后一种类型被移除后，根键仍可能存在。</summary>
         public static void ResetTarget(ItemStack stack, PoseTarget t)
         {
             ITreeAttribute root = stack?.Attributes?.GetTreeAttribute(RootKey);
@@ -127,9 +127,7 @@ namespace FreePlace
             return sub != null && sub.Count > 0;
         }
 
-        /// <summary>
-        /// 网格缓存键的尾巴：同一物品代码的两件东西可能数值不同，不带上就会共用一份网格。
-        /// </summary>
+        /// <summary>按固定的类型、轴顺序和数字格式生成缓存键后缀，使各语言环境使用相同的键。</summary>
         public static string Signature(ItemStack stack)
         {
             ITreeAttribute root = stack?.Attributes?.GetTreeAttribute(RootKey);
@@ -153,10 +151,8 @@ namespace FreePlace
 
         private static string Number(float v) => v.ToString("0.####", System.Globalization.CultureInfo.InvariantCulture);
 
-        /// <summary>
-        /// 把这一件物品的微调贴到它的网格上。
-        /// 旋转绕这件物品自己的包围盒中心（就地打转），再按方块坐标平移。
-        /// </summary>
+        /// <summary>先绕网格包围盒中心旋转，再沿方块坐标轴平移。两种变换均原地修改网格。</summary>
+        /// <remarks><paramref name="skipIfSame"/> 为真时，跳过上次已在同一网格上应用的相同参数。</remarks>
         public static void Apply(ItemStack stack, PoseTarget t, MeshData mesh, bool skipIfSame = false)
         {
             if (mesh == null || stack?.Attributes == null) return;
@@ -206,7 +202,7 @@ namespace FreePlace
             return new Vec3f((minX + maxX) * 0.5f, (minY + maxY) * 0.5f, (minZ + maxZ) * 0.5f);
         }
 
-        /// <summary>判断这个方块实体属于哪一套姿态；不支持的方块返回 null。</summary>
+        /// <summary>根据方块实体或其展示行为选择摆放类型，无法识别时返回 <see langword="null"/>。</summary>
         public static PoseTarget? TargetOf(BlockEntity be)
         {
             if (be == null) return null;
@@ -221,8 +217,7 @@ namespace FreePlace
                 return PoseTarget.Display;
             }
 
-            // 新版书架 / 书柜这类方块用的是 BlockEntityBehavior 版本（BEBehaviorDisplay），
-            // 方块实体本身不是 BlockEntityDisplay
+            // 部分书柜通过附加的展示行为提供网格和槽位。
             BEBehaviorDisplay behavior = BehaviorOf(be);
             if (behavior != null)
             {
@@ -256,7 +251,7 @@ namespace FreePlace
             return raw as IInventory;
         }
 
-        /// <summary>取这个方块实体里第 index 格（取不到就退化为第一件非空物品）。</summary>
+        /// <summary>优先返回指定的非空槽位，再尝试库存中的第一个非空槽位。</summary>
         public static ItemSlot SlotAt(BlockEntity be, int index)
         {
             IInventory inv = InventoryOf(be);
@@ -274,7 +269,7 @@ namespace FreePlace
             return null;
         }
 
-        /// <summary>书的架子这类方块，格子是按字符串 id 存的，按 id 取。</summary>
+        /// <summary>按编码后的字符串 ID 查找展示行为的槽位。</summary>
         public static ItemSlot SlotById(BlockEntity be, string slotId)
         {
             if (be == null || string.IsNullOrEmpty(slotId)) return null;
@@ -286,7 +281,7 @@ namespace FreePlace
             catch { return null; }
         }
 
-        /// <summary>玩家瞄着的那个格子对应的字符串 id（只有行为版展示方块才有）。</summary>
+        /// <summary>从展示行为的选区标识中解码槽位 ID。</summary>
         public static string SlotIdAt(BlockEntity be, BlockSelection sel)
         {
             if (be == null || sel == null) return null;
@@ -299,6 +294,7 @@ namespace FreePlace
             catch { return null; }
         }
 
+        /// <summary>按网络消息中的槽位 ID 查找物品槽，无法解析 ID 时再尝试库存索引。</summary>
         public static ItemSlot ResolveSlot(BlockEntity be, int selIndex, string slotId)
         {
             ItemSlot byId = SlotById(be, slotId);
@@ -309,7 +305,7 @@ namespace FreePlace
             return null;
         }
 
-        /// <summary>这个槽位在方块实体库存里的下标（找不到返回 -1）。</summary>
+        /// <summary>返回槽位在方块库存中的索引，找不到时返回 -1。</summary>
         public static int IndexInInventory(BlockEntity be, ItemSlot slot)
         {
             if (slot == null) return -1;
@@ -322,12 +318,8 @@ namespace FreePlace
             return -1;
         }
 
-        /// <summary>
-        /// 玩家鼠标指着的是哪一格。各家的映射规则不一样：
-        /// 地面存储要按命中点算象限（原版 GetSlotAt）；书架前面有 5 个方块自身的选区盒，要减 5；
-        /// 展示柜 / 工具架 / 卷轴架直接用 SelectionBoxIndex；行为版书架按选区盒的字符串 id。
-        /// 返回 null 表示这一格没有东西或者判断不出来。
-        /// </summary>
+        /// <summary>将准星命中的选区映射到库存槽位，并给出后续请求所需的索引或槽位 ID。</summary>
+        /// <returns>找到的槽位可能尚未放入物品。无法定位槽位时返回 <see langword="null"/>。</returns>
         public static ItemSlot SlotForSelection(BlockEntity be, BlockSelection sel, out int index, out string slotId)
         {
             index = -1;
@@ -359,6 +351,7 @@ namespace FreePlace
             if (inv == null) return null;
 
             int box = sel.SelectionBoxIndex;
+            // 传统书架的前五个选区属于架体，后面才是书本的选区。
             int bookOffset = be is BlockEntityBookshelf ? 5 : 0;
 
             if (bookOffset > 0 && box - bookOffset >= 0 && box - bookOffset < inv.Count)
@@ -374,7 +367,7 @@ namespace FreePlace
             return null;
         }
 
-        /// <summary>改完让眼前这个方块重新生成网格（客户端）。</summary>
+        /// <summary>使指定展示方块的客户端网格失效并请求重绘。</summary>
         public static void Refresh(ICoreClientAPI capi, BlockPos pos)
         {
             if (capi?.World?.BlockAccessor == null || pos == null) return;
@@ -391,10 +384,7 @@ namespace FreePlace
             }
             else
             {
-                // 行为版（橱柜、书柜这一类）：只把这一块标脏，绝不能去 Clear() 那个 MeshCache。
-                // MeshCache 是按 ClassCode 全局共享的字典，清一次等于让所有同类方块一起重新烘焙；
-                // 而烘焙时又会在已经带过默认变换的网格上再叠一遍，反复调几下之后柜子上的东西会越缩越小，
-                // 最后像消失了一样（要拿起来重新放下才恢复）。
+                // MeshCache 按 ClassCode 共享。仅使当前实例失效，避免其他柜子的网格重复应用默认变换。
                 BEBehaviorDisplay behavior = BehaviorOf(be);
                 if (behavior != null)
                 {
@@ -405,7 +395,7 @@ namespace FreePlace
                     }
                     else
                     {
-                        // 1.22.x 没有这个方法：直接把它自己那个"网格已生成"的标记清掉，效果相同
+                        // 较早的游戏版本通过实例字段控制网格再生成。
                         AccessTools.Field(typeof(BEBehaviorDisplay), "meshesGenerated")?.SetValue(behavior, false);
                     }
                 }
