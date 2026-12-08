@@ -2,7 +2,7 @@
   "type": "code",
   "modid": "freeplace",
   "name": "自由摆放",
-  "version": "1.0.2",
+  "version": "1.2.2",
   "description": "逐件调整工具架、地面存储、书架、卷轴架和展示柜上物品的位置与旋转角度，支持复制、粘贴和恢复默认。Adjust the position and rotation of individual items on tool racks, in ground storage, on bookshelves and scroll racks, or in display cases. Copy, paste or reset each item's pose.",
   "authors": ["KitamuraEri"],
   "website": "https://github.com/SetcorEri/vintagestory-freeplace",
@@ -11,3 +11,4 @@
   "requiredOnServer": false,
   "dependencies": {}
 }
+
