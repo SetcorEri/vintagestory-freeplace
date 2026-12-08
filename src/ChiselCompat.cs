@@ -203,7 +203,7 @@ namespace FreePlace
             return long.TryParse(selectionBoxId.Substring(PartPrefix.Length, slash - PartPrefix.Length), out id) && id != 0;
         }
 
-        /// <summary>备选路径：ChiselUnbound 选中部件时会把选中的 Position 换成 PartPosition，从那里也能掬到部件编号。</summary>
+        /// <summary>备选路径：ChiselUnbound 选中部件时会把选中的 Position 换成 PartPosition，从那里也能掏到部件编号。</summary>
         public static bool TryGetPartIdFromPosition(BlockSelection selection, out long id)
         {
             id = 0;
